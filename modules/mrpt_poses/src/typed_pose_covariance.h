@@ -101,6 +101,9 @@ using Pose2Information =
 /** The covariance of a 3D pose, m², m·rad, rad², and with a quaternion, m², m, [1]. */
 using Pose3Covariance =
     fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<6, 6>>, Pose3, Pose3>;
+/** The information of a 3D pose: 1/m², 1/(m·rad), 1/rad². */
+using Pose3Information =
+    fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<6, 6>>, InversePose3, InversePose3>;
 using PoseQuatCovariance =
     fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<7, 7>>, PoseQuat, PoseQuat>;
 
