@@ -196,7 +196,7 @@ template <typename Typed, std::size_t Count>
 [[nodiscard]] inline Typed make(const std::array<double, Count>& values)
 {
   static constexpr auto structure{Typed::matrix::structure};
-  static_assert(Count == structure.count);
+  static_assert(Count == structure.stored);
   Typed result;
   [&]<std::size_t... Index>(std::index_sequence<Index...>)
   {
@@ -216,12 +216,12 @@ template <typename Typed, mrpt::math::matrix_dim_t Rows, mrpt::math::matrix_dim_
 [[nodiscard]] inline Typed typed(const mrpt::math::CMatrixFixed<double, Rows, Columns>& value)
 {
   static constexpr auto structure{Typed::matrix::structure};
-  std::array<double, structure.count> values;
+  std::array<double, structure.stored> values;
   [&]<std::size_t... Index>(std::index_sequence<Index...>)
   {
     ((values[Index] = value(structure.positions[Index].row, structure.positions[Index].column)),
      ...);
-  }(std::make_index_sequence<structure.count>{});
+  }(std::make_index_sequence<structure.stored>{});
 #ifndef NDEBUG
   for (std::size_t row = 0; row < Rows; ++row)
   {
