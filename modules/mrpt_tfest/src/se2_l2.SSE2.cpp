@@ -23,7 +23,7 @@
 
 using namespace mrpt::tfest;
 
-internal::se2_l2_impl_return_t<double> internal::se2_l2_impl_SSE2(
+internal::se2_l2_impl_return_t internal::se2_l2_impl_SSE2(
     const TMatchingPairList& in_correspondences)
 {
   // SSE2 vectorized version, with two double-precision lanes. It performs the
@@ -34,7 +34,7 @@ internal::se2_l2_impl_return_t<double> internal::se2_l2_impl_SSE2(
   ASSERT_(N >= 2);
   const double N_inv = 1.0 / static_cast<double>(N);
 
-  internal::se2_l2_impl_return_t<double> ret;
+  internal::se2_l2_impl_return_t ret;
 
   const auto& p0 = in_correspondences[0];
   // Note: _mm_set_pd(hi, lo)
@@ -72,19 +72,21 @@ internal::se2_l2_impl_return_t<double> internal::se2_l2_impl_SSE2(
   _mm_store_pd(sums_ab, sum_ab);
   _mm_store_pd(sums_ab_swap, sum_ab_swap);
 
-  const double SumXa = sums_a[0];
-  const double SumYa = sums_a[1];
-  const double SumXb = sums_b[0];
-  const double SumYb = sums_b[1];
-  const double Sxx = sums_ab[0];
-  const double Syy = sums_ab[1];
-  const double Sxy = sums_ab_swap[0];
-  const double Syx = sums_ab_swap[1];
+  // The lanes hold numerical values in metres, and their products in square metres.
+  using mp_units::si::metre;
+  const typed::Length SumXa = sums_a[0] * metre;
+  const typed::Length SumYa = sums_a[1] * metre;
+  const typed::Length SumXb = sums_b[0] * metre;
+  const typed::Length SumYb = sums_b[1] * metre;
+  const typed::Area Sxx = sums_ab[0] * (metre * metre);
+  const typed::Area Syy = sums_ab[1] * (metre * metre);
+  const typed::Area Sxy = sums_ab_swap[0] * (metre * metre);
+  const typed::Area Syx = sums_ab_swap[1] * (metre * metre);
 
-  ret.mean_x_a = static_cast<double>(p0.global.x) + SumXa * N_inv;
-  ret.mean_y_a = static_cast<double>(p0.global.y) + SumYa * N_inv;
-  ret.mean_x_b = static_cast<double>(p0.local.x) + SumXb * N_inv;
-  ret.mean_y_b = static_cast<double>(p0.local.y) + SumYb * N_inv;
+  ret.mean_x_a = typed::metres(p0.global.x) + SumXa * N_inv;
+  ret.mean_y_a = typed::metres(p0.global.y) + SumYa * N_inv;
+  ret.mean_x_b = typed::metres(p0.local.x) + SumXb * N_inv;
+  ret.mean_y_b = typed::metres(p0.local.y) + SumYb * N_inv;
 
   // Auxiliary variables Ax,Ay:
   ret.Ax = static_cast<double>(N) * (Sxx + Syy) - SumXa * SumXb - SumYa * SumYb;
