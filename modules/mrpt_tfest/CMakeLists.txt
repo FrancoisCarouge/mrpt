@@ -15,6 +15,9 @@ project(mrpt_tfest LANGUAGES C CXX)
 find_package(mrpt_common REQUIRED)
 find_package(mrpt_poses REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(mp-units REQUIRED)
+find_package(fcarouge-typed-linear-algebra REQUIRED)
+find_package(fcarouge-sparse-linear-algebra REQUIRED)
 
 # define lib:
 set(LIB_SOURCES
@@ -26,6 +29,7 @@ set(LIB_SOURCES
   src/se3_l2_ransac.cpp
   src/se3_l2.cpp
   src/TMatchingPair.cpp
+  src/typed_tfest.h
 )
 
 set(LIB_UNIT_TEST_SOURCES
@@ -56,6 +60,9 @@ mrpt_add_library(
     mrpt::mrpt_poses
   PRIVATE_LINK_LIBRARIES
     Eigen3::Eigen
+    mp-units::mp-units
+    fcarouge-typed-linear-algebra::tlinalg
+    fcarouge-sparse-linear-algebra::slinalg
   CMAKE_DEPENDENCIES
     mrpt_poses
   UNITTEST_LINK_LIBRARIES
