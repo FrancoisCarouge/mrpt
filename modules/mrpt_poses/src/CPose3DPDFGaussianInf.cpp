@@ -27,6 +27,8 @@
 
 #include <Eigen/Dense>
 
+#include "typed_pose_covariance.h"
+
 using namespace mrpt;
 using namespace mrpt::poses;
 using namespace mrpt::math;
@@ -293,8 +295,13 @@ void CPose3DPDFGaussianInf::operator+=(const CPose3D& Ap)
 
   // new_cov = J * cov * J^t  ==>  new_cov_inv = J^-t * cov_inv * J^-1
   // (df_du: Nothing to do, since COV(Ap) = zeros)
-  const Eigen::Matrix<double, 6, 6> J_inv = df_dx.asEigen().inverse();
-  cov_inv.asEigen() = (J_inv.transpose() * OLD_COV_INV.asEigen() * J_inv).eval();
+  // J^-1 by the division of the identity by J, which keeps J's block structure
+  using namespace typed;
+  using Jacobian = Pose3Jacobian<pose3_by_first>;
+  const auto J = typed::typed<Jacobian>(df_dx);
+  const auto J_inv = typed::typed<Jacobian>(CMatrixDouble66::Identity()) / J;
+  cov_inv = untyped(Pose3Information{
+      fcarouge::transposed(J_inv) * typed::typed<Pose3Information>(OLD_COV_INV) * J_inv});
 
   // MEAN:
   this->mean = this->mean + Ap;
