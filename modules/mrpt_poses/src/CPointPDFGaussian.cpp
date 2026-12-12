@@ -15,8 +15,6 @@
 #include <mrpt/math/matrix_serialization.h>
 #include <mrpt/math/ops_matrices.h>
 #include <mrpt/poses/CPointPDFGaussian.h>
-
-#include "typed_pose_covariance.h"
 #include <mrpt/poses/CPose3D.h>
 #include <mrpt/random/RandomGenerators.h>
 #include <mrpt/serialization/CArchive.h>
@@ -24,6 +22,8 @@
 #include <mrpt/system/os.h>
 
 #include <Eigen/Dense>
+
+#include "typed_pose_covariance.h"
 
 using namespace mrpt::poses;
 using namespace mrpt::math;
@@ -152,7 +152,8 @@ void CPointPDFGaussian::changeCoordinatesReference(const CPose3D& newReferenceBa
   // The covariance:
   using namespace typed;
   const auto R = typed::typed<Point3Rotation>(M);
-  cov = untyped(Point3Covariance{R * typed::typed<Point3Covariance>(cov) * fcarouge::transposed(R)});
+  cov =
+      untyped(Point3Covariance{R * typed::typed<Point3Covariance>(cov) * fcarouge::transposed(R)});
 }
 
 /*---------------------------------------------------------------

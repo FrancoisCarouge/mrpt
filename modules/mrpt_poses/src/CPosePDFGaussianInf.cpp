@@ -21,14 +21,14 @@
 #include <mrpt/poses/CPose3DPDFGaussianInf.h>
 #include <mrpt/poses/CPosePDFGaussian.h>
 #include <mrpt/poses/CPosePDFGaussianInf.h>
-
-#include "typed_pose_covariance.h"
 #include <mrpt/random.h>
 #include <mrpt/serialization/CArchive.h>
 #include <mrpt/serialization/CSchemeArchiveBase.h>
 #include <mrpt/system/os.h>
 
 #include <Eigen/Dense>
+
+#include "typed_pose_covariance.h"
 
 using namespace mrpt;
 using namespace mrpt::poses;
@@ -217,8 +217,8 @@ void CPosePDFGaussianInf::rotateCov(const double ang)
   using namespace typed;
   const auto rot =
       make<Pose2InformationJacobian<rotation>>(std::array{ccos, -ssin, ssin, ccos, 1.});
-  cov_inv = untyped(Pose2Information{
-      rot * typed::typed<Pose2Information>(cov_inv) * fcarouge::transposed(rot)});
+  cov_inv = untyped(
+      Pose2Information{rot * typed::typed<Pose2Information>(cov_inv) * fcarouge::transposed(rot)});
 }
 
 void CPosePDFGaussianInf::drawSingleSample(CPose2D& outPart) const

@@ -71,8 +71,8 @@ struct element_caster<To&, From&>
  * division SparseLinearAlgebra rejects for a non-square denominator. Declared only: it names the
  * type, and a run-time use fails to link. */
 template <typename Type, auto Lhs, auto Rhs>
-requires(Lhs.columns == 1 && Rhs.columns == 1 && Rhs.rows > 1)
-auto operator/(const sparse_matrix<Type, Lhs>&, const sparse_matrix<Type, Rhs>&)
+requires(Lhs.columns == 1 && Rhs.columns == 1 && Rhs.rows > 1) auto operator/(
+    const sparse_matrix<Type, Lhs>&, const sparse_matrix<Type, Rhs>&)
     -> sparse_matrix<Type, sparse::dense<Lhs.rows, Rhs.rows>>;
 }  // namespace fcarouge
 
@@ -230,7 +230,8 @@ fusion fuse_range(
   [&]<std::size_t... Index>(std::index_sequence<Index...>)
   {
     (p.at<Index / 3, Index % 3>(cov(Index / 3, Index % 3) * square_metre), ...);
-  }(std::make_index_sequence<9>{});
+  }
+  (std::make_index_sequence<9>{});
   filter.p(p);
   filter.r(range_variance * square_metre);
   filter.update(sensor.x() * metre, sensor.y() * metre, sensor.z() * metre, sensed_range * metre);
@@ -244,7 +245,8 @@ fusion fuse_range(
     ((result.cov[Index / 3][Index % 3] =
           filter.p().at<Index / 3, Index % 3>().numerical_value_in(square_metre)),
      ...);
-  }(std::make_index_sequence<9>{});
+  }
+  (std::make_index_sequence<9>{});
   result.innovation = Length{filter.y()}.numerical_value_in(metre);
   result.innovation_variance = (Length{} * Length{} + filter.s()).numerical_value_in(square_metre);
   return result;

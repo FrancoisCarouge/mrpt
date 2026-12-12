@@ -20,14 +20,14 @@
 #include <mrpt/poses/CPose3D.h>
 #include <mrpt/poses/CPose3DPDF.h>
 #include <mrpt/poses/CPosePDFGaussian.h>
-
-#include "typed_pose_covariance.h"
 #include <mrpt/random.h>
 #include <mrpt/serialization/CArchive.h>
 #include <mrpt/serialization/CSchemeArchiveBase.h>
 #include <mrpt/system/os.h>
 
 #include <Eigen/Dense>
+
+#include "typed_pose_covariance.h"
 
 using namespace mrpt;
 using namespace mrpt::poses;
@@ -204,7 +204,8 @@ void CPosePDFGaussian::rotateCov(const double ang)
 
   using namespace typed;
   const auto rot = make<Pose2Jacobian<rotation>>(std::array{ccos, -ssin, ssin, ccos, 1.});
-  cov = untyped(Pose2Covariance{rot * typed::typed<Pose2Covariance>(cov) * fcarouge::transposed(rot)});
+  cov = untyped(
+      Pose2Covariance{rot * typed::typed<Pose2Covariance>(cov) * fcarouge::transposed(rot)});
 }
 
 /*---------------------------------------------------------------
@@ -314,7 +315,8 @@ void CPosePDFGaussian::inverse(CPosePDF& o) const
       ssin, -ccos, mean.x() * ccos + mean.y() * ssin,   //
       -1.});
 
-  out->cov = untyped(Pose2Covariance{H * typed::typed<Pose2Covariance>(cov) * fcarouge::transposed(H)});
+  out->cov =
+      untyped(Pose2Covariance{H * typed::typed<Pose2Covariance>(cov) * fcarouge::transposed(H)});
 }
 
 /*---------------------------------------------------------------
@@ -328,7 +330,8 @@ void CPosePDFGaussian::operator+=(const CPose2D& Ap)
 
   using namespace typed;
   const auto dx = typed::typed<Pose2Jacobian<lever_arm>>(df_dx);
-  cov = untyped(Pose2Covariance{dx * typed::typed<Pose2Covariance>(cov) * fcarouge::transposed(dx)});
+  cov =
+      untyped(Pose2Covariance{dx * typed::typed<Pose2Covariance>(cov) * fcarouge::transposed(dx)});
   mean = mean + Ap;
 }
 
@@ -548,8 +551,8 @@ void CPosePDFGaussian::composePoint(const mrpt::math::TPoint2D& l, CPoint2DPDFGa
   );
 
   using namespace typed;
-  const auto dp_dx =
-      typed::typed<Point2Jacobian<point_lever_arm>>(CMatrixFixed<double, 2, 3>(df_dx.block<2, 3>(0, 0)));
+  const auto dp_dx = typed::typed<Point2Jacobian<point_lever_arm>>(
+      CMatrixFixed<double, 2, 3>(df_dx.block<2, 3>(0, 0)));
   g.cov = untyped(Point2Covariance{
       dp_dx * typed::typed<Pose2Covariance>(this->cov) * fcarouge::transposed(dp_dx)});
 }
