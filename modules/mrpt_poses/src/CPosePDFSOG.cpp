@@ -19,8 +19,6 @@
 #include <mrpt/poses/CPosePDFGaussian.h>
 #include <mrpt/poses/CPosePDFParticles.h>
 #include <mrpt/poses/CPosePDFSOG.h>
-
-#include "typed_pose_covariance.h"
 #include <mrpt/poses/SO_SE_average.h>
 #include <mrpt/random.h>
 #include <mrpt/serialization/CArchive.h>
@@ -29,6 +27,8 @@
 #include <Eigen/Dense>
 #include <iostream>
 #include <utility>
+
+#include "typed_pose_covariance.h"
 
 using namespace mrpt;
 using namespace mrpt::poses;

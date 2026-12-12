@@ -21,13 +21,13 @@
 #include <mrpt/poses/CPose3DQuat.h>
 #include <mrpt/poses/CPose3DQuatPDF.h>
 #include <mrpt/poses/CPose3DQuatPDFGaussian.h>
-
-#include "typed_pose_covariance.h"
 #include <mrpt/serialization/CArchive.h>
 #include <mrpt/system/os.h>
 
 #include <Eigen/Dense>
 #include <cmath>
+
+#include "typed_pose_covariance.h"
 
 using namespace mrpt;
 using namespace mrpt::poses;
@@ -160,7 +160,7 @@ void CPose3DQuatPDFGaussian::copyFrom(const CPose3DPDFGaussian& o)
     // Cov: J S Jᵀ, with J the identity of the translation and dq_dr_sub
     using namespace typed;
     const auto dq_dr = make<Jacobian<quaternion_by_euler, PoseQuat, InversePose3>>(std::array{
-        1., 1., 1.,                                          //
+        1., 1., 1.,                                         //
         dq_dr_sub(0, 0), dq_dr_sub(0, 1), dq_dr_sub(0, 2),  //
         dq_dr_sub(1, 0), dq_dr_sub(1, 1), dq_dr_sub(1, 2),  //
         dq_dr_sub(2, 0), dq_dr_sub(2, 1), dq_dr_sub(2, 2),  //
@@ -243,8 +243,8 @@ void CPose3DQuatPDFGaussian::changeCoordinatesReference(const CPose3DQuat& newRe
   // df_dx: not used, since its COV are all zeros...
   using namespace typed;
   const auto du = typed::typed<PoseQuatJacobian<quat_by_second>>(df_du);
-  cov = untyped(
-      PoseQuatCovariance{du * typed::typed<PoseQuatCovariance>(OLD_COV) * fcarouge::transposed(du)});
+  cov = untyped(PoseQuatCovariance{
+      du * typed::typed<PoseQuatCovariance>(OLD_COV) * fcarouge::transposed(du)});
 
   MRPT_END
 }
@@ -408,8 +408,8 @@ void CPose3DQuatPDFGaussian::operator+=(const CPose3DQuat& Ap)
   // this->cov = H1*this->cov*H1' + H2*Ap.cov*H2';
   using namespace typed;
   const auto dx = typed::typed<PoseQuatJacobian<quat_by_first>>(df_dx);
-  cov = untyped(
-      PoseQuatCovariance{dx * typed::typed<PoseQuatCovariance>(OLD_COV) * fcarouge::transposed(dx)});
+  cov = untyped(PoseQuatCovariance{
+      dx * typed::typed<PoseQuatCovariance>(OLD_COV) * fcarouge::transposed(dx)});
   // df_du: Nothing to do, since COV(Ap) = zeros
 }
 

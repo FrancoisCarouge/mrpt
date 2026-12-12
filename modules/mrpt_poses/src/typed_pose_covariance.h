@@ -14,9 +14,9 @@
 #pragma once
 
 // Typed linear algebra of the pose covariances: every element of a covariance and of a Jacobian
-// has its physical unit, so that a propagation J Σ Jᵀ is checked for units at compile time, and every
-// Jacobian is a sparse matrix of its structural zeros, so that only the products they admit are
-// computed. Private to mrpt_poses: the public interfaces keep their untyped matrices.
+// has its physical unit, so that a propagation J Σ Jᵀ is checked for units at compile time, and
+// every Jacobian is a sparse matrix of its structural zeros, so that only the products they admit
+// are computed. Private to mrpt_poses: the public interfaces keep their untyped matrices.
 
 #include <mrpt/math/CMatrixFixed.h>
 
@@ -36,7 +36,8 @@
 namespace fcarouge
 {
 /** MRPT's adapter of the typed linear algebra to mp-units elements: a quantity element is stored as
- * its numerical value in its own unit, and a stored value is read back as a quantity of that unit. */
+ * its numerical value in its own unit, and a stored value is read back as a quantity of that unit.
+ */
 template <typename To, mp_units::Quantity From>
 struct element_caster<To, From>
 {
@@ -62,9 +63,10 @@ struct element_caster<To, From>
 /// `quantity * value` tests the matrix as a representation, `matrix * mag<1>`, which fails to
 /// compile inside the typed linear algebra instead of declining. Every typed matrix here holds
 /// quantities.
-template<typename Matrix, typename RowIndexes, typename ColumnIndexes>
-inline constexpr bool mp_units::disable_representation<
-  fcarouge::typed_matrix<Matrix, RowIndexes, ColumnIndexes>>{true};
+template <typename Matrix, typename RowIndexes, typename ColumnIndexes>
+inline constexpr bool
+    mp_units::disable_representation<fcarouge::typed_matrix<Matrix, RowIndexes, ColumnIndexes>>{
+        true};
 
 namespace mrpt::poses::typed
 {
@@ -84,11 +86,11 @@ using InversePoint2 = std::tuple<InverseLength, InverseLength>;
 using Point3 = std::tuple<Length, Length, Length>;
 using InversePoint3 = std::tuple<InverseLength, InverseLength, InverseLength>;
 
-/** The elements of a 3D pose, (x, y, z, yaw, pitch, roll), and of a 3D pose with its orientation as a
- * quaternion, (x, y, z, qr, qx, qy, qz). */
+/** The elements of a 3D pose, (x, y, z, yaw, pitch, roll), and of a 3D pose with its orientation as
+ * a quaternion, (x, y, z, qr, qx, qy, qz). */
 using Pose3 = std::tuple<Length, Length, Length, Angle, Angle, Angle>;
-using InversePose3 =
-    std::tuple<InverseLength, InverseLength, InverseLength, InverseAngle, InverseAngle, InverseAngle>;
+using InversePose3 = std::
+    tuple<InverseLength, InverseLength, InverseLength, InverseAngle, InverseAngle, InverseAngle>;
 using PoseQuat = std::tuple<Length, Length, Length, Ratio, Ratio, Ratio, Ratio>;
 using InversePoseQuat =
     std::tuple<InverseLength, InverseLength, InverseLength, Ratio, Ratio, Ratio, Ratio>;
@@ -104,39 +106,43 @@ using Point2Covariance =
 using Point3Covariance =
     fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<3, 3>>, Point3, Point3>;
 /** The information of a pose, the inverse of its covariance: 1/m², 1/(m·rad), 1/rad². */
-using Pose2Information =
-    fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<3, 3>>, InversePose2, InversePose2>;
+using Pose2Information = fcarouge::
+    typed_matrix<fcarouge::sparse_matrix<double, dense<3, 3>>, InversePose2, InversePose2>;
 /** The covariance of a 3D pose, m², m·rad, rad², and with a quaternion, m², m, [1]. */
 using Pose3Covariance =
     fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<6, 6>>, Pose3, Pose3>;
 /** The information of a 3D pose: 1/m², 1/(m·rad), 1/rad². */
-using Pose3Information =
-    fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<6, 6>>, InversePose3, InversePose3>;
+using Pose3Information = fcarouge::
+    typed_matrix<fcarouge::sparse_matrix<double, dense<6, 6>>, InversePose3, InversePose3>;
 using PoseQuatCovariance =
     fcarouge::typed_matrix<fcarouge::sparse_matrix<double, dense<7, 7>>, PoseQuat, PoseQuat>;
 
 /** The patterns of the Jacobians, the derivatives of a pose or a point by a pose. */
 /** A rotation of the position, the orientation unchanged. */
 inline constexpr fcarouge::sparse::pattern rotation{
-    fcarouge::sparse::shape<3, 3>, {{0, 0}, {0, 1}, {1, 0}, {1, 1}, {2, 2}}};
+    fcarouge::sparse::shape<3, 3>, {{0, 0}, {0, 1}, {1, 0}, {1, 1}, {2, 2}}
+};
 /** A translation by a rotated lever arm: the identity and the derivative of the position by the
  * orientation. */
 inline constexpr fcarouge::sparse::pattern lever_arm{
-    fcarouge::sparse::shape<3, 3>, {{0, 0}, {0, 2}, {1, 1}, {1, 2}, {2, 2}}};
+    fcarouge::sparse::shape<3, 3>, {{0, 0}, {0, 2}, {1, 1}, {1, 2}, {2, 2}}
+};
 /** Both: a rotated position and its derivative by the orientation. */
 inline constexpr fcarouge::sparse::pattern rotation_lever_arm{
-    fcarouge::sparse::shape<3, 3>, {{0, 0}, {0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 2}}};
+    fcarouge::sparse::shape<3, 3>, {{0, 0}, {0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}, {2, 2}}
+};
 /** The derivative of a composed point by the pose. */
 inline constexpr fcarouge::sparse::pattern point_lever_arm{
-    fcarouge::sparse::shape<2, 3>, {{0, 0}, {0, 2}, {1, 1}, {1, 2}}};
+    fcarouge::sparse::shape<2, 3>, {{0, 0}, {0, 2}, {1, 1}, {1, 2}}
+};
 
 /** The derivative of a composed 3D pose by its first pose: the identity of the translation, the
  * derivative of the translation by the orientation, and of the orientation by the orientation. */
 inline constexpr fcarouge::sparse::pattern pose3_by_first{
-    fcarouge::sparse::shape<6, 6>, [](std::size_t row, std::size_t column)
-    { return (row < 3 and column == row) or column >= 3; }};
-/** The derivative of a composed 3D pose by its second pose: the rotation of the translation, and the
- * derivative of the orientation by the orientation. */
+    fcarouge::sparse::shape<6, 6>,
+    [](std::size_t row, std::size_t column) { return (row < 3 and column == row) or column >= 3; }};
+/** The derivative of a composed 3D pose by its second pose: the rotation of the translation, and
+ * the derivative of the orientation by the orientation. */
 inline constexpr fcarouge::sparse::pattern pose3_by_second{
     fcarouge::sparse::shape<6, 6>,
     [](std::size_t row, std::size_t column) { return (row < 3) == (column < 3); }};
@@ -146,13 +152,13 @@ inline constexpr fcarouge::sparse::pattern euler_by_quaternion{
     fcarouge::sparse::shape<6, 7>, [](std::size_t row, std::size_t column)
     { return (row < 3 and column == row) or (row >= 3 and column >= 3); }};
 
-/** The derivative of a composed quaternion pose by its first pose: the identity of the translation, and
- * the derivatives by the quaternion. */
+/** The derivative of a composed quaternion pose by its first pose: the identity of the translation,
+ * and the derivatives by the quaternion. */
 inline constexpr fcarouge::sparse::pattern quat_by_first{
-    fcarouge::sparse::shape<7, 7>, [](std::size_t row, std::size_t column)
-    { return (row < 3 and column == row) or column >= 3; }};
-/** The derivative of a composed quaternion pose by its second pose: the rotation of the translation,
- * and the derivative of the quaternion by the quaternion. */
+    fcarouge::sparse::shape<7, 7>,
+    [](std::size_t row, std::size_t column) { return (row < 3 and column == row) or column >= 3; }};
+/** The derivative of a composed quaternion pose by its second pose: the rotation of the
+ * translation, and the derivative of the quaternion by the quaternion. */
 inline constexpr fcarouge::sparse::pattern quat_by_second{
     fcarouge::sparse::shape<7, 7>,
     [](std::size_t row, std::size_t column) { return (row < 3) == (column < 3); }};
@@ -203,10 +209,10 @@ template <typename Typed, std::size_t Count>
     (result.template at<structure.positions[Index].row, structure.positions[Index].column>(
          values[Index] *
          fcarouge::tla::element_at<
-             Typed, structure.positions[Index].row,
-             structure.positions[Index].column>::reference),
+             Typed, structure.positions[Index].row, structure.positions[Index].column>::reference),
      ...);
-  }(std::make_index_sequence<Count>{});
+  }
+  (std::make_index_sequence<Count>{});
   return result;
 }
 
@@ -221,7 +227,8 @@ template <typename Typed, mrpt::math::matrix_dim_t Rows, mrpt::math::matrix_dim_
   {
     ((values[Index] = value(structure.positions[Index].row, structure.positions[Index].column)),
      ...);
-  }(std::make_index_sequence<structure.stored>{});
+  }
+  (std::make_index_sequence<structure.stored>{});
 #ifndef NDEBUG
   for (std::size_t row = 0; row < Rows; ++row)
   {
@@ -243,10 +250,11 @@ template <typename Typed>
   {
     ((result(Index / Typed::columns, Index % Typed::columns) =
           value.template at<Index / Typed::columns, Index % Typed::columns>().numerical_value_in(
-              fcarouge::tla::element_at<Typed, Index / Typed::columns,
-                                        Index % Typed::columns>::unit)),
+              fcarouge::tla::element_at<
+                  Typed, Index / Typed::columns, Index % Typed::columns>::unit)),
      ...);
-  }(std::make_index_sequence<Typed::rows * Typed::columns>{});
+  }
+  (std::make_index_sequence<Typed::rows * Typed::columns>{});
   return result;
 }
 }  // namespace mrpt::poses::typed

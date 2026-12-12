@@ -18,8 +18,6 @@
 #include <mrpt/math/transform_gaussian.h>
 #include <mrpt/math/wrap2pi.h>
 #include <mrpt/poses/CPose3DPDFGaussian.h>
-
-#include "typed_pose_covariance.h"
 #include <mrpt/poses/CPose3DQuatPDFGaussian.h>
 #include <mrpt/poses/CPosePDFGaussian.h>
 #include <mrpt/random.h>
@@ -29,6 +27,8 @@
 
 #include <Eigen/Dense>
 #include <ostream>
+
+#include "typed_pose_covariance.h"
 
 using namespace mrpt;
 using namespace mrpt::poses;
@@ -182,7 +182,7 @@ void CPose3DPDFGaussian::copyFrom(const CPose3DQuatPDFGaussian& o)
     // [  (S_TQ * H^t)^t  |  H * S_Q * H^t  ]
     using namespace typed;
     const auto J = make<Jacobian<euler_by_quaternion, Pose3, InversePoseQuat>>(std::array{
-        1., 1., 1.,                                                                        //
+        1., 1., 1.,                                                          //
         dr_dq_sub(0, 0), dr_dq_sub(0, 1), dr_dq_sub(0, 2), dr_dq_sub(0, 3),  //
         dr_dq_sub(1, 0), dr_dq_sub(1, 1), dr_dq_sub(1, 2), dr_dq_sub(1, 3),  //
         dr_dq_sub(2, 0), dr_dq_sub(2, 1), dr_dq_sub(2, 2), dr_dq_sub(2, 3)});
@@ -330,7 +330,8 @@ void CPose3DPDFGaussian::changeCoordinatesReference(const CPose3D& newReferenceB
   // this->cov = H1*this->cov*H1' + H2* 0 *H2';
   using namespace typed;
   const auto du = typed::typed<Pose3Jacobian<pose3_by_second>>(df_du);
-  cov = untyped(Pose3Covariance{du * typed::typed<Pose3Covariance>(OLD_COV) * fcarouge::transposed(du)});
+  cov = untyped(
+      Pose3Covariance{du * typed::typed<Pose3Covariance>(OLD_COV) * fcarouge::transposed(du)});
 
   // MEAN:
   this->mean.composeFrom(newReferenceBase, this->mean);
@@ -458,7 +459,8 @@ void CPose3DPDFGaussian::operator+=(const CPose3D& Ap)
   // this->cov = H1*this->cov*H1' + H2*Ap.cov*H2';
   using namespace typed;
   const auto dx = typed::typed<Pose3Jacobian<pose3_by_first>>(df_dx);
-  cov = untyped(Pose3Covariance{dx * typed::typed<Pose3Covariance>(OLD_COV) * fcarouge::transposed(dx)});
+  cov = untyped(
+      Pose3Covariance{dx * typed::typed<Pose3Covariance>(OLD_COV) * fcarouge::transposed(dx)});
   // df_du: Nothing to do, since COV(Ap) = zeros
 
   // MEAN:
