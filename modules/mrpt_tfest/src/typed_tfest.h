@@ -58,6 +58,19 @@ struct element_caster<To, From>
     return value * To::reference;
   }
 };
+
+/** A quantity reference cannot be materialized out of a stored number: a reference read gives a
+ * constant value, so that an assignment through it, a write that would be lost, does not compile.
+ */
+template <mp_units::Quantity To, typename From>
+struct element_caster<To&, From&>
+{
+  [[nodiscard]] static constexpr auto operator()(From value) -> const To
+  {
+    static_assert(std::same_as<typename To::rep, std::remove_cvref_t<From>>);
+    return value * To::reference;
+  }
+};
 }  // namespace fcarouge
 
 /// A typed matrix of quantities is never a quantity's representation: without this, mp-units'
