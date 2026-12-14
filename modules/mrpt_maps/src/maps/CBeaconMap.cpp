@@ -32,6 +32,8 @@
 
 #include <Eigen/Dense>
 
+#include "typed_range_fusion.h"
+
 using namespace mrpt;
 using namespace mrpt::maps;
 using namespace mrpt::math;
@@ -562,9 +564,6 @@ bool CBeaconMap::internal_insertObservation(
             // ------------------------------
             case CBeacon::pdfGauss:
             {
-              // Compute the mean expected range:
-              float expectedRange =
-                  static_cast<float>(sensorPnt.distanceTo(beac->m_locationGauss.mean));
               float varR = static_cast<float>(square(likelihoodOptions.rangeStd));
               // bool	useEKF_or_KF = true;
 
@@ -576,34 +575,13 @@ bool CBeaconMap::internal_insertObservation(
                 // expectedRange +=
                 // float(0.1*(1-exp(-0.16*expectedRange)));
 
-                // An EKF for updating the Gaussian:
-                float y = sensedRange - expectedRange;
-
-                // Compute the Jacobian H and varZ
-                CMatrixDouble13 H;
-                double varZ;
-                double Ax = (beac->m_locationGauss.mean.x() - sensorPnt.x());
-                double Ay = (beac->m_locationGauss.mean.y() - sensorPnt.y());
-                double Az = (beac->m_locationGauss.mean.z() - sensorPnt.z());
-                H(0, 0) = Ax;
-                H(0, 1) = Ay;
-                H(0, 2) = Az;
-                H.asEigen() *= 1.0 / expectedRange;  // sqrt(Ax*Ax+Ay*Ay+Az*Az);
-                varZ = mrpt::math::multiply_HCHt_scalar(H, beac->m_locationGauss.cov);
-                varZ += varR;
-
-                Eigen::Vector3d K = beac->m_locationGauss.cov.asEigen() * H.transpose();
-                K *= 1.0 / varZ;
-
-                // Update stage of the EKF:
-                beac->m_locationGauss.mean.x_incr(K(0, 0) * y);
-                beac->m_locationGauss.mean.y_incr(K(1, 0) * y);
-                beac->m_locationGauss.mean.z_incr(K(2, 0) * y);
-
-                beac->m_locationGauss.cov =
-                    ((Eigen::Matrix<double, 3, 3>::Identity() - K * H.asEigen()) *
-                     beac->m_locationGauss.cov.asEigen())
-                        .eval();
+                // An EKF for updating the Gaussian, its covariance corrected as (I - K H) P:
+                const auto fused = mrpt::maps::typed_range::fuse_range(
+                    beac->m_locationGauss.mean, beac->m_locationGauss.cov, sensorPnt, sensedRange,
+                    varR);
+                beac->m_locationGauss.mean = CPoint3D(fused.mean[0], fused.mean[1], fused.mean[2]);
+                for (int r = 0; r < 3; r++)
+                  for (int c = 0; c < 3; c++) beac->m_locationGauss.cov(r, c) = fused.cov[r][c];
               }
             }
             break;
@@ -622,37 +600,18 @@ bool CBeaconMap::internal_insertObservation(
               double max_w = -1e9;
               for (auto& mode : beac->m_locationSOG)
               {
-                double expectedRange = sensorPnt.distanceTo(mode.val.mean);
-
-                // An EKF for updating the Gaussian:
-                double y = sensedRange - expectedRange;
-
-                // Compute the Jacobian H and varZ
-                CMatrixDouble13 H;
-                double varZ;
-                double Ax = (mode.val.mean.x() - sensorPnt.x());
-                double Ay = (mode.val.mean.y() - sensorPnt.y());
-                double Az = (mode.val.mean.z() - sensorPnt.z());
-                H(0, 0) = Ax;
-                H(0, 1) = Ay;
-                H(0, 2) = Az;
-                H.asEigen() *= 1.0 / expectedRange;
-                varZ = mrpt::math::multiply_HCHt_scalar(H, mode.val.cov);
-                varZ += varR;
-                Eigen::Vector3d K = mode.val.cov.asEigen() * H.transpose();
-                K *= 1.0 / varZ;
-
-                // Update stage of the EKF:
-                mode.val.mean.x_incr(K(0, 0) * y);
-                mode.val.mean.y_incr(K(1, 0) * y);
-                mode.val.mean.z_incr(K(2, 0) * y);
-
-                mode.val.cov =
-                    (Eigen::Matrix3d::Identity() - K * H.asEigen()) * mode.val.cov.asEigen();
+                // An EKF for updating the Gaussian, its covariance corrected as (I - K H) P:
+                const auto fused = mrpt::maps::typed_range::fuse_range(
+                    mode.val.mean, mode.val.cov, sensorPnt, sensedRange, varR);
+                mode.val.mean = CPoint3D(fused.mean[0], fused.mean[1], fused.mean[2]);
+                for (int r = 0; r < 3; r++)
+                  for (int c = 0; c < 3; c++) mode.val.cov(r, c) = fused.cov[r][c];
 
                 // Update the weight of this mode with its predictive density,
                 // normalized since each mode has its own varZ:
                 // ----------------------------------
+                const double y = fused.innovation;
+                const double varZ = fused.innovation_variance;
                 mode.log_w += -0.5 * square(y) / varZ - 0.5 * std::log(M_2PI * varZ);
 
                 // keep the maximum mode weight

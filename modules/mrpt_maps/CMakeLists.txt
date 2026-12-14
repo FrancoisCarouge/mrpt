@@ -14,6 +14,10 @@ find_package(mrpt_common REQUIRED)
 find_package(mrpt_obs REQUIRED)
 find_package(mrpt_graphs REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(mp-units REQUIRED)
+find_package(fcarouge-kalman REQUIRED)
+find_package(fcarouge-typed-linear-algebra REQUIRED)
+find_package(fcarouge-sparse-linear-algebra REQUIRED)
 
 include(./cmake/script_gridmap_options.cmake REQUIRED) # Gridmap options
 include(./cmake/script_octomap.cmake REQUIRED)     # Check for the octomap library
@@ -158,6 +162,10 @@ mrpt_add_library(
     mrpt::mrpt_graphs
   PRIVATE_LINK_LIBRARIES
     Eigen3::Eigen
+    mp-units::mp-units
+    fcarouge-kalman::kalman
+    fcarouge-typed-linear-algebra::tlinalg
+    fcarouge-sparse-linear-algebra::slinalg
   CMAKE_DEPENDENCIES
     mrpt_obs
     mrpt_graphs

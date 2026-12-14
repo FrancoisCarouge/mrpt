@@ -1315,3 +1315,80 @@ TEST(CBeacon, GenerateRingSOG3DUniformOnSphere)
     EXPECT_EQ(m.log_w, 0.0);
   }
 }
+
+// =========================================================================
+//  Range fusion: the EKF update of a beacon's position
+// =========================================================================
+
+namespace
+{
+// Ranges to a beacon at `truth` from robot poses on a circle of radius 4 m.
+void insertRanges(CBeaconMap& m, const mrpt::poses::CPoint3D& truth, int count)
+{
+  for (int i = 0; i < count; i++)
+  {
+    const double a = 2 * M_PI * i / count;
+    const mrpt::poses::CPose3D robot(4 * std::cos(a), 4 * std::sin(a), 0, 0, 0, 0);
+    mrpt::obs::CObservationBeaconRanges obs;
+    obs.minSensorDistance = 0;
+    obs.maxSensorDistance = 100;
+    obs.stdError = 0.01f;
+    mrpt::obs::CObservationBeaconRanges::TMeasurement z;
+    z.beaconID = 1;
+    z.sensedDistance = static_cast<float>(truth.distanceTo(mrpt::poses::CPoint3D(robot)));
+    obs.sensedData.push_back(z);
+    m.insertObservation(obs, robot);
+  }
+}
+}  // namespace
+
+TEST(CBeaconMap, RangesCorrectAGaussianBeacon)
+{
+  CBeaconMap m;
+  CBeacon b = makeGaussianBeacon(1, 4.5, 3.5, 1.2);
+  b.m_locationGauss.cov *= 25;  // 0.25 m²
+  m.push_back(b);
+  const double initial_trace = m.get(0).m_locationGauss.cov.trace();
+
+  const mrpt::poses::CPoint3D truth(5, 3, 1);
+  insertRanges(m, truth, 40);
+
+  const auto& g = m.get(0).m_locationGauss;
+  EXPECT_NEAR(g.mean.x(), truth.x(), 0.05);
+  EXPECT_NEAR(g.mean.y(), truth.y(), 0.05);
+  EXPECT_LT(g.cov.trace(), initial_trace);
+  // the covariance stays symmetric
+  EXPECT_NEAR(g.cov(0, 1), g.cov(1, 0), 1e-9);
+}
+
+TEST(CBeaconMap, RangesWeighTheModesOfAMixture)
+{
+  CBeaconMap m;
+  CBeacon b;
+  b.m_ID = 1;
+  b.m_typePDF = CBeacon::pdfSOG;
+  const mrpt::poses::CPoint3D truth(5, 3, 1);
+  for (const auto& guess : {mrpt::poses::CPoint3D(5.2, 2.8, 1), mrpt::poses::CPoint3D(-5, -3, 1)})
+  {
+    mrpt::poses::CPointPDFSOG::TGaussianMode mode;
+    mode.val.mean = guess;
+    mode.val.cov.setIdentity();
+    mode.val.cov *= 0.25;
+    mode.log_w = 0;
+    b.m_locationSOG.push_back(mode);
+  }
+  m.push_back(b);
+
+  insertRanges(m, truth, 40);
+
+  // the mode near the truth dominates, corrected towards it
+  const auto& sog = m.get(0).m_locationSOG;
+  ASSERT_GE(sog.size(), 1u);
+  auto best = sog.begin();
+  for (auto it = sog.begin(); it != sog.end(); ++it)
+  {
+    if (it->log_w > best->log_w) best = it;
+  }
+  EXPECT_NEAR(best->val.mean.x(), truth.x(), 0.05);
+  EXPECT_NEAR(best->val.mean.y(), truth.y(), 0.05);
+}

@@ -17,17 +17,34 @@
 #include <mrpt/core/config.h>  // MRPT_ARCH_INTEL_COMPATIBLE
 #include <mrpt/tfest/TMatchingPair.h>
 
+#include "typed_tfest.h"
+
 namespace mrpt::tfest::internal
 {
-template <typename T = double>
+/** The moments of the matched points: their means, m, and Martinez's auxiliary sums, m². */
 struct se2_l2_impl_return_t
 {
-  T mean_x_a, mean_y_a, mean_x_b, mean_y_b;
-  T Ax, Ay;
+  typed::Length mean_x_a, mean_y_a, mean_x_b, mean_y_b;
+  typed::Area Ax, Ay;
 };
 
 #if MRPT_ARCH_INTEL_COMPATIBLE
-extern se2_l2_impl_return_t<double> se2_l2_impl_SSE2(const TMatchingPairList& in_correspondences);
+extern se2_l2_impl_return_t se2_l2_impl_SSE2(const TMatchingPairList& in_correspondences);
 #endif
+
+/** A 2D pose of quantities. */
+struct se2_pose_t
+{
+  typed::Length x, y;
+  typed::Angle phi;
+};
+
+/** The SE(2) least squares fit of the matched points, and its covariance divided by the variance
+ * of the points when asked for. False for fewer than two pairs, or a degenerate geometry when the
+ * covariance is asked for. */
+bool se2_l2_typed(
+    const TMatchingPairList& in_correspondences,
+    se2_pose_t& out_transformation,
+    typed::NormalizedPose2Covariance* out_estimateCovariance);
 
 }  // namespace mrpt::tfest::internal
