@@ -228,6 +228,8 @@ set(LIB_PUBLIC_HEADERS
   include/mrpt/math/TPose3DQuat.h
   include/mrpt/math/TPoseOrPoint.h
   include/mrpt/math/transform_gaussian.h
+  include/mrpt/math/typed_kalman.h
+  include/mrpt/math/typed_linear_algebra.h
   include/mrpt/math/TSegment2D.h
   include/mrpt/math/TSegment3D.h
   include/mrpt/math/TTwist2D.h
