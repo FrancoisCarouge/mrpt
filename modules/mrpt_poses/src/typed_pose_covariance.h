@@ -19,6 +19,7 @@
 // are computed. Private to mrpt_poses: the public interfaces keep their untyped matrices.
 
 #include <mrpt/math/CMatrixFixed.h>
+#include <mrpt/math/typed_linear_algebra.h>
 
 #include <array>
 #include <cassert>
@@ -28,68 +29,16 @@
 #include <type_traits>
 #include <utility>
 
-#include "fcarouge/sparse_linear_algebra.hpp"
-#include "fcarouge/typed_linear_algebra.hpp"
-#include "mp-units/framework/quantity.h"
-#include "mp-units/systems/si.h"
-
-namespace fcarouge
-{
-/** MRPT's adapter of the typed linear algebra to mp-units elements: a quantity element is stored as
- * its numerical value in its own unit, and a stored value is read back as a quantity of that unit.
- */
-template <typename To, mp_units::Quantity From>
-struct element_caster<To, From>
-{
-  [[nodiscard]] static constexpr auto operator()(From value) -> To
-  {
-    static_assert(std::same_as<typename From::rep, std::remove_cvref_t<To>>);
-    return value.numerical_value_in(From::unit);
-  }
-};
-
-template <mp_units::Quantity To, typename From>
-struct element_caster<To, From>
-{
-  [[nodiscard]] static constexpr auto operator()(From value) -> To
-  {
-    static_assert(std::same_as<typename To::rep, std::remove_cvref_t<From>>);
-    return value * To::reference;
-  }
-};
-
-/** A quantity reference cannot be materialized out of a stored number: a reference read gives a
- * constant value, so that an assignment through it, a write that would be lost, does not compile.
- */
-template <mp_units::Quantity To, typename From>
-struct element_caster<To&, From&>
-{
-  [[nodiscard]] static constexpr auto operator()(From value) -> const To
-  {
-    static_assert(std::same_as<typename To::rep, std::remove_cvref_t<From>>);
-    return value * To::reference;
-  }
-};
-}  // namespace fcarouge
-
-/// A typed matrix of quantities is never a quantity's representation: without this, mp-units'
-/// `quantity * value` tests the matrix as a representation, `matrix * mag<1>`, which fails to
-/// compile inside the typed linear algebra instead of declining. Every typed matrix here holds
-/// quantities.
-template <typename Matrix, typename RowIndexes, typename ColumnIndexes>
-inline constexpr bool
-    mp_units::disable_representation<fcarouge::typed_matrix<Matrix, RowIndexes, ColumnIndexes>>{
-        true};
-
 namespace mrpt::poses::typed
 {
-template <auto Reference>
-using Quantity = mp_units::quantity<Reference, double>;
-using Length = Quantity<mp_units::si::metre>;
-using Angle = Quantity<mp_units::si::radian>;
+using mrpt::math::typed_linear_algebra::Angle;
+using mrpt::math::typed_linear_algebra::dense;
+using mrpt::math::typed_linear_algebra::Length;
+using mrpt::math::typed_linear_algebra::Quantity;
+using mrpt::math::typed_linear_algebra::Ratio;
+using mrpt::math::typed_linear_algebra::untyped;
 using InverseLength = Quantity<mp_units::one / mp_units::si::metre>;
 using InverseAngle = Quantity<mp_units::one / mp_units::si::radian>;
-using Ratio = Quantity<mp_units::one>;
 
 /** The elements of a 2D pose, (x, y, φ), and of a 2D point, (x, y). */
 using Pose2 = std::tuple<Length, Length, Angle>;
@@ -107,9 +56,6 @@ using InversePose3 = std::
 using PoseQuat = std::tuple<Length, Length, Length, Ratio, Ratio, Ratio, Ratio>;
 using InversePoseQuat =
     std::tuple<InverseLength, InverseLength, InverseLength, Ratio, Ratio, Ratio, Ratio>;
-
-template <std::size_t Rows, std::size_t Columns>
-inline constexpr fcarouge::sparse::pattern dense{fcarouge::sparse::dense<Rows, Columns>};
 
 /** The covariance of a pose, m², m·rad, rad², and of a point, m². */
 using Pose2Covariance =
@@ -254,20 +200,4 @@ template <typename Typed, mrpt::math::matrix_dim_t Rows, mrpt::math::matrix_dim_
   return make<Typed>(values);
 }
 
-/** The untyped matrix of a typed one, each element in its own unit. */
-template <typename Typed>
-[[nodiscard]] inline auto untyped(const Typed& value)
-{
-  mrpt::math::CMatrixFixed<double, Typed::rows, Typed::columns> result;
-  [&]<std::size_t... Index>(std::index_sequence<Index...>)
-  {
-    ((result(Index / Typed::columns, Index % Typed::columns) =
-          value.template at<Index / Typed::columns, Index % Typed::columns>().numerical_value_in(
-              fcarouge::tla::element_at<
-                  Typed, Index / Typed::columns, Index % Typed::columns>::unit)),
-     ...);
-  }
-  (std::make_index_sequence<Typed::rows * Typed::columns>{});
-  return result;
-}
 }  // namespace mrpt::poses::typed
