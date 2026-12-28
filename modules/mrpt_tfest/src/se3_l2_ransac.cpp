@@ -23,12 +23,49 @@
 #include <iostream>
 #include <numeric>
 
+#include "typed_tfest.h"
+
 using namespace mrpt;
 using namespace mrpt::tfest;
 using namespace mrpt::random;
 using namespace mrpt::poses;
 using namespace mrpt::math;
 using namespace std;
+
+namespace
+{
+using mp_units::one;
+using mp_units::si::metre;
+using mp_units::si::radian;
+using typed::squared;
+
+/** A 3D pose, with its angles, and a scale. */
+struct pose_and_scale_t
+{
+  typed::Length x, y, z;
+  typed::Angle yaw, pitch, roll;
+  typed::Ratio scale;
+};
+
+pose_and_scale_t pose_and_scale(const CPose3D& pose, const double scale)
+{
+  return {pose.x() * metre,      pose.y() * metre,     pose.z() * metre, pose.yaw() * radian,
+          pose.pitch() * radian, pose.roll() * radian, scale * one};
+}
+
+/** The distance between two poses and scales, as one number: it weighs a metre, a radian, and a
+ * scale of one alike. The original summed the squares of the three units without saying so. */
+typed::Ratio mixed_distance(const pose_and_scale_t& a, const pose_and_scale_t& b)
+{
+  constexpr typed::Length per_metre = 1.0 * metre;
+  constexpr typed::Angle per_radian = 1.0 * radian;
+  return mp_units::sqrt(
+      squared((a.x - b.x) / per_metre) + squared((a.y - b.y) / per_metre) +
+      squared((a.z - b.z) / per_metre) + squared((a.yaw - b.yaw) / per_radian) +
+      squared((a.pitch - b.pitch) / per_radian) + squared((a.roll - b.roll) / per_radian) +
+      squared(a.scale - b.scale));
+}
+}  // namespace
 
 /*---------------------------------------------------------------
              se3_l2_robust
@@ -46,7 +83,7 @@ bool tfest::se3_l2_robust(
   // RANSAC parameters
   // -------------------------------------------
   // Minimum error achieved so far
-  double min_err = std::numeric_limits<double>::max();
+  typed::Ratio min_err = std::numeric_limits<double>::max() * one;
   size_t max_size = 0;  // Maximum size of the consensus set so far
   double scale;         // Output scale
 
@@ -130,16 +167,7 @@ bool tfest::se3_l2_robust(
 
     // Maybe inliers Output
     const CPose3D mbOut = CPose3D(mbOutQuat);
-    CVectorDouble mbOut_vec(7);
-    mbOut_vec[0] = mbOut.x();
-    mbOut_vec[1] = mbOut.y();
-    mbOut_vec[2] = mbOut.z();
-
-    mbOut_vec[3] = mbOut.yaw();
-    mbOut_vec[4] = mbOut.pitch();
-    mbOut_vec[5] = mbOut.roll();
-
-    mbOut_vec[6] = scale;
+    const pose_and_scale_t mbOut_vec = pose_and_scale(mbOut, scale);
 
     // Inner loop: for each point NOT in the maybe inliers
     for (size_t k = nConsumed; k < nCorrs; k++)
@@ -175,13 +203,14 @@ bool tfest::se3_l2_robust(
       // Is this point a supporter of the initial inlier group?
       const CPose3D csOut = CPose3D(csOutQuat);
 
-      const double linDist = mbOut.distanceTo(csOut);
-      const double angDist =
-          mrpt::poses::Lie::SO<3>::log((csOut - mbOut).getRotationMatrix()).norm();
-      const double scaleDist = std::abs(mbOut_vec[6] - scale);
+      const typed::Length linDist = mbOut.distanceTo(csOut) * metre;
+      const typed::Angle angDist =
+          mrpt::poses::Lie::SO<3>::log((csOut - mbOut).getRotationMatrix()).norm() * radian;
+      const typed::Ratio scaleDist = mp_units::abs(mbOut_vec.scale - scale * one);
 
-      if (linDist < params.ransac_threshold_lin && angDist < params.ransac_threshold_ang &&
-          scaleDist < params.ransac_threshold_scale)
+      if (linDist < params.ransac_threshold_lin * metre &&
+          angDist < params.ransac_threshold_ang * radian &&
+          scaleDist < params.ransac_threshold_scale * one)
       {
         // Inlier detected -> add to the inlier list
         cSet.push_back(static_cast<uint32_t>(idx));
@@ -216,11 +245,7 @@ bool tfest::se3_l2_robust(
 
       // Compute error for consensus_set
       const CPose3D cIOut = CPose3D(cIOutQuat);
-      const double err = std::sqrt(
-          square(mbOut_vec[0] - cIOut.x()) + square(mbOut_vec[1] - cIOut.y()) +
-          square(mbOut_vec[2] - cIOut.z()) + square(mbOut_vec[3] - cIOut.yaw()) +
-          square(mbOut_vec[4] - cIOut.pitch()) + square(mbOut_vec[5] - cIOut.roll()) +
-          square(mbOut_vec[6] - scale));
+      const typed::Ratio err = mixed_distance(mbOut_vec, pose_and_scale(cIOut, scale));
 
       // Is the best set of points so far?
       if (err < min_err && cSet.size() >= max_size)

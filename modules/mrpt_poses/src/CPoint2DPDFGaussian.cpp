@@ -24,6 +24,8 @@
 
 #include <Eigen/Dense>
 
+#include "typed_pose_covariance.h"
+
 using namespace mrpt::poses;
 using namespace mrpt::math;
 using namespace mrpt::random;
@@ -135,7 +137,10 @@ void CPoint2DPDFGaussian::changeCoordinatesReference(const CPose3D& newReference
   mean = CPoint2D(newReferenceBase + mean);
 
   // The covariance:
-  cov = (M.asEigen() * cov.asEigen() * M.transpose()).eval();
+  using namespace typed;
+  const auto R = typed::typed<Point2Rotation>(M);
+  cov =
+      untyped(Point2Covariance{R * typed::typed<Point2Covariance>(cov) * fcarouge::transposed(R)});
 }
 
 /*---------------------------------------------------------------

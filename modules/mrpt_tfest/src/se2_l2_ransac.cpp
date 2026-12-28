@@ -13,6 +13,7 @@
 */
 
 #include <mrpt/core/round.h>
+#include <mrpt/math/TPose2D.h>
 #include <mrpt/math/distributions.h>
 #include <mrpt/math/geometry.h>
 #include <mrpt/poses/CPoint2DPDFGaussian.h>
@@ -23,6 +24,9 @@
 
 #include <algorithm>
 #include <iostream>
+#include <utility>
+
+#include "se2_l2_internal.h"
 
 using namespace mrpt;
 using namespace mrpt::tfest;
@@ -35,6 +39,33 @@ using namespace std;
 
 namespace
 {
+using mp_units::si::metre;
+using typed::squared;
+
+/** The SE(2) fit of the pairs into an estimate whose covariance is the normalized covariance of the
+ * fit times the variance of the points, σ_p². The mean is set even when the fit fails on a
+ * degenerate geometry, as tfest::se2_l2() does. */
+bool se2_l2_scaled(
+    const TMatchingPairList& pairs,
+    const typed::Length sigma_p,
+    CPosePDFGaussian& estimate,
+    typed::Pose2Covariance& covariance)
+{
+  mrpt::tfest::internal::se2_pose_t pose;
+  typed::NormalizedPose2Covariance normalized;
+  const bool ok = mrpt::tfest::internal::se2_l2_typed(pairs, pose, &normalized);
+  // From a TPose2D, as tfest::se2_l2(): CPose2D(x, y, phi) would wrap phi again.
+  estimate.mean = CPose2D(mrpt::math::TPose2D(
+      pose.x.numerical_value_in(metre), pose.y.numerical_value_in(metre),
+      pose.phi.numerical_value_in(mp_units::si::radian)));
+  if (!ok)
+  {
+    return false;
+  }
+  covariance = typed::scaled<typed::Pose2Covariance>(normalized, squared(sigma_p));
+  estimate.cov = typed::untyped(covariance);
+  return true;
+}
 
 // mark this pair as "selected" so it won't be picked again:
 void markAsPicked(
@@ -99,9 +130,12 @@ bool tfest::se2_l2_robust(
 
   const size_t nCorrs = in_correspondences.size();
 
+  // The standard deviation of the points, σ_p
+  const typed::Length sigma_p = normalizationStd * metre;
+
   // Default: 2 * normalizationStd ("noise level")
-  const double MAX_RMSE_TO_END =
-      (params.max_rmse_to_end <= 0 ? 2 * normalizationStd : params.max_rmse_to_end);
+  const typed::Length MAX_RMSE_TO_END =
+      (params.max_rmse_to_end <= 0 ? 2 * normalizationStd : params.max_rmse_to_end) * metre;
 
   MRPT_START
 
@@ -203,6 +237,7 @@ bool tfest::se2_l2_robust(
   std::deque<TMatchingPairList> alreadyAddedSubSets;
 
   CPosePDFGaussian referenceEstimation;
+  typed::Pose2Covariance referenceCovariance;
   CPoint2DPDFGaussian pt_this;
 
   const double ransac_consistency_test_chi2_quantile = 0.99;
@@ -212,7 +247,7 @@ bool tfest::se2_l2_robust(
   //		The RANSAC loop
   // -------------------------
   size_t largest_consensus_yet = 0;  // Used for dynamic # of steps
-  double largestSubSet_RMSE = std::numeric_limits<double>::max();
+  typed::Length largestSubSet_RMSE = std::numeric_limits<double>::max() * metre;
 
   results.ransac_iters = params.ransac_nSimulations;
   const bool use_dynamic_iter_number = results.ransac_iters == 0;
@@ -333,32 +368,34 @@ bool tfest::se2_l2_robust(
           // The distance between the pair of points in MAP1 must be very close to that of their
           // correspondences in MAP2:
 
-          const auto match_dist1 =
-              static_cast<double>(subSet[0].global.distanceTo(subSet[1].global));
-          const auto match_dist2 = static_cast<double>(subSet[0].local.distanceTo(subSet[1].local));
+          const typed::Length match_dist1 =
+              typed::metres(subSet[0].global.distanceTo(subSet[1].global));
+          const typed::Length match_dist2 =
+              typed::metres(subSet[0].local.distanceTo(subSet[1].local));
 
           // Is is a consistent possibility?
           //  We use a chi2 test (see paper for the derivation)
-          const double match_dist_chi2 =
-              square(square(match_dist1) - square(match_dist2)) /
-              (8.0 * square(normalizationStd) * (square(match_dist1) + square(match_dist2)));
+          const typed::Ratio match_dist_chi2 =
+              squared(squared(match_dist1) - squared(match_dist2)) /
+              (8.0 * squared(sigma_p) * (squared(match_dist1) + squared(match_dist2)));
 
-          bool is_acceptable = (match_dist_chi2 < chi2_threshold_dim1);
+          bool is_acceptable = (match_dist_chi2 < chi2_threshold_dim1 * mp_units::one);
 
           if (is_acceptable)
           {
-            // Perform estimation (fails for degenerate pairs):
-            is_acceptable = tfest::se2_l2(subSet, referenceEstimation);
+            // Perform estimation (fails for degenerate pairs), and scale the normalized
+            // covariance:
+            is_acceptable =
+                se2_l2_scaled(subSet, sigma_p, referenceEstimation, referenceCovariance);
           }
           if (is_acceptable)
           {
-            // Normalized covariance: scale!
-            referenceEstimation.cov *= square(normalizationStd);
-
             // Additional filter:
             //  If the correspondences as such the transformation
             //  has a high ambiguity, we discard it!
-            is_acceptable = (referenceEstimation.cov(2, 2) < square(DEG2RAD(5.0)));
+            is_acceptable =
+                (std::as_const(referenceCovariance).at<2, 2>() <
+                 squared(typed::Angle{DEG2RAD(5.0) * mp_units::si::radian}));
           }
 
           if (!is_acceptable)
@@ -419,7 +456,7 @@ bool tfest::se2_l2_robust(
 
     // Compute the RMSE of this matching and the corresponding
     // transformation (only if we'll use this value below)
-    double this_subset_RMSE = 0;
+    typed::Length this_subset_RMSE{};
     if (subset_is_valid)
     {
 #ifdef DO_PROFILING
@@ -427,29 +464,26 @@ bool tfest::se2_l2_robust(
 #endif
 
       // Recompute referenceEstimation from all the corrs:
-      subset_is_valid = tfest::se2_l2(subSet, referenceEstimation);
+      subset_is_valid = se2_l2_scaled(subSet, sigma_p, referenceEstimation, referenceCovariance);
     }
     if (subset_is_valid)
     {
-      // Normalized covariance: scale!
-      referenceEstimation.cov *= square(normalizationStd);
-
+      typed::Area sum_squared_errors{};
       for (size_t k = 0; k < subSet.size(); k++)
       {
         mrpt::math::TPoint2D g;
         referenceEstimation.mean.composePoint(
             mrpt::math::TPoint2D(subSet[k].local.cast<double>()), g);
 
-        this_subset_RMSE += mrpt::math::distanceSqrBetweenPoints<double>(
-            static_cast<double>(subSet[k].global.x), static_cast<double>(subSet[k].global.y), g.x,
-            g.y);
+        sum_squared_errors += squared(typed::metres(subSet[k].global.x) - typed::metres(g.x)) +
+                              squared(typed::metres(subSet[k].global.y) - typed::metres(g.y));
       }
-      this_subset_RMSE =
-          std::sqrt(this_subset_RMSE / std::max<double>(1.0, static_cast<double>(subSet.size())));
+      this_subset_RMSE = mp_units::sqrt(
+          sum_squared_errors / std::max<double>(1.0, static_cast<double>(subSet.size())));
     }
     else
     {
-      this_subset_RMSE = std::numeric_limits<double>::max();
+      this_subset_RMSE = std::numeric_limits<double>::max() * metre;
     }
 
     // Save the estimation result as a "particle", only if the subSet
@@ -582,7 +616,7 @@ bool tfest::se2_l2_robust(
       if (params.verbose)
       {
         std::cout << "[tfest::RANSAC] Iter #" << iter_idx << " Better subset: " << subSet.size()
-                  << " inliers, RMSE=" << this_subset_RMSE << "\n";
+                  << " inliers, RMSE=" << this_subset_RMSE.numerical_value_in(metre) << "\n";
       }
 
       results.largestSubSet = subSet;
